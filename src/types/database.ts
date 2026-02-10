@@ -43,6 +43,10 @@ export interface Database {
           logo: string | null;
           primary_color: string | null;
           secondary_color: string | null;
+          title_font: string | null;
+          body_font: string | null;
+          title_font_url: string | null;
+          body_font_url: string | null;
           created_at: string;
           updated_at: string;
           created_by_id: string;
@@ -54,6 +58,10 @@ export interface Database {
           logo?: string | null;
           primary_color?: string | null;
           secondary_color?: string | null;
+          title_font?: string | null;
+          body_font?: string | null;
+          title_font_url?: string | null;
+          body_font_url?: string | null;
           created_by_id: string;
         };
         Update: {
@@ -62,6 +70,10 @@ export interface Database {
           logo?: string | null;
           primary_color?: string | null;
           secondary_color?: string | null;
+          title_font?: string | null;
+          body_font?: string | null;
+          title_font_url?: string | null;
+          body_font_url?: string | null;
           updated_at?: string;
         };
         Relationships: [

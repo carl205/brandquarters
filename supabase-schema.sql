@@ -297,3 +297,12 @@ create index idx_blocks_client on public.blocks(client_id);
 create index idx_blocks_position on public.blocks(client_id, position);
 create index idx_block_items_block on public.block_items(block_id);
 create index idx_block_items_position on public.block_items(block_id, position);
+
+-- ============================================
+-- Font customization columns on clients
+-- ============================================
+ALTER TABLE public.clients
+  ADD COLUMN title_font text DEFAULT 'Inter',
+  ADD COLUMN body_font text DEFAULT 'Inter',
+  ADD COLUMN title_font_url text,
+  ADD COLUMN body_font_url text;

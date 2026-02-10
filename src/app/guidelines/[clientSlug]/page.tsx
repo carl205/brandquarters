@@ -94,6 +94,16 @@ export default async function GuidelinesPage({ params }: GuidelinesPageProps) {
 
   const primaryColor = client.primary_color || "#3B82F6";
   const secondaryColor = client.secondary_color || "#1E293B";
+  const titleFont = client.title_font || "Inter";
+  const bodyFont = client.body_font || "Inter";
+
+  // Build same-origin font URLs via API proxy (avoids CORS issues with Supabase signed URLs)
+  const titleFontUrl = client.title_font_url
+    ? `/api/fonts?path=${encodeURIComponent(client.title_font_url)}`
+    : null;
+  const bodyFontUrl = client.body_font_url
+    ? `/api/fonts?path=${encodeURIComponent(client.body_font_url)}`
+    : null;
 
   const { data: blocksData } = await supabase
     .from("blocks")
@@ -184,7 +194,7 @@ export default async function GuidelinesPage({ params }: GuidelinesPageProps) {
     .filter((b) => b.title)
     .map((b) => ({ id: b.id, title: b.title! }));
 
-  const colors = { primary: primaryColor, secondary: secondaryColor };
+  const colors = { primary: primaryColor, secondary: secondaryColor, titleFont, bodyFont };
   const light = isLightColor(primaryColor);
   const textBase = light ? "rgba(0,0,0,0.85)" : "rgba(255,255,255,1)";
   const textMuted = light ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.7)";
@@ -192,9 +202,35 @@ export default async function GuidelinesPage({ params }: GuidelinesPageProps) {
   const hoverBg = light ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.1)";
   const borderColor = light ? "rgba(0,0,0,0.1)" : "rgba(255,255,255,0.1)";
 
+  // Build Google Fonts <link> URL for preset fonts (always include Inter as fallback)
+  const googleFonts = new Set<string>();
+  googleFonts.add("Inter"); // always load Inter as baseline
+  if (!titleFontUrl) googleFonts.add(titleFont);
+  if (!bodyFontUrl) googleFonts.add(bodyFont);
+  const googleFontsHref = `https://fonts.googleapis.com/css2?${[...googleFonts].map((f) => `family=${f.replace(/ /g, "+")}:wght@300;400;500;600;700`).join("&")}&display=swap`;
+
+  // Build @font-face for custom uploaded fonts
+  function fontFormat(path: string): string {
+    if (path.endsWith(".woff2")) return 'format("woff2")';
+    if (path.endsWith(".woff")) return 'format("woff")';
+    if (path.endsWith(".ttf")) return 'format("truetype")';
+    if (path.endsWith(".otf")) return 'format("opentype")';
+    return "";
+  }
+  const titleFontFormat = client.title_font_url ? fontFormat(client.title_font_url) : "";
+  const bodyFontFormat = client.body_font_url ? fontFormat(client.body_font_url) : "";
+  const fontFaces = [
+    titleFontUrl ? `@font-face { font-family: "${titleFont}"; src: url("${titleFontUrl}") ${titleFontFormat}; font-display: swap; }` : "",
+    bodyFontUrl ? `@font-face { font-family: "${bodyFont}"; src: url("${bodyFontUrl}") ${bodyFontFormat}; font-display: swap; }` : "",
+  ].filter(Boolean).join("\n");
+
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white flex" style={{ fontFamily: `"${bodyFont}", sans-serif` }}>
+      {/* Google Fonts loaded via <link> — reliable unlike @import in body <style> */}
+      {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+      <link rel="stylesheet" href={googleFontsHref} />
       <style>{`
+        ${fontFaces}
         .gl-nav-link { color: ${textMuted}; }
         .gl-nav-link:hover { color: ${textBase}; background: ${hoverBg}; }
       `}</style>
@@ -212,7 +248,7 @@ export default async function GuidelinesPage({ params }: GuidelinesPageProps) {
               style={{ filter: light ? "none" : "brightness(0) invert(1)" }}
             />
           ) : (
-            <h1 className="text-lg font-bold" style={{ color: textBase }}>{client.name}</h1>
+            <h1 className="text-lg font-bold" style={{ color: textBase, fontFamily: `"${titleFont}", sans-serif` }}>{client.name}</h1>
           )}
           <span className="text-xs font-medium uppercase tracking-widest" style={{ color: textMuted }}>
             Brand Guidelines
@@ -295,6 +331,8 @@ export default async function GuidelinesPage({ params }: GuidelinesPageProps) {
 interface GuidelineColors {
   primary: string;
   secondary: string;
+  titleFont: string;
+  bodyFont: string;
 }
 
 /* ── Section header: title left, description right ── */
@@ -315,7 +353,7 @@ function SectionHeader({
     <div id={id} className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 scroll-mt-8">
       <div>
         {title && (
-          <h2 className="text-2xl font-light tracking-tight" style={{ color: colors.secondary }}>
+          <h2 className="text-2xl font-light tracking-tight" style={{ color: colors.secondary, fontFamily: `"${colors.titleFont}", sans-serif` }}>
             {title}
           </h2>
         )}

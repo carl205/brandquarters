@@ -8,17 +8,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { AssetCard } from "@/components/assets/asset-card";
 import {
   FolderOpen,
   ExternalLink,
   ArrowLeft,
   Blocks,
-  ChevronDown,
+  Palette,
+  Upload,
+  X,
+  Loader2,
 } from "lucide-react";
 import { BlocksEditor } from "@/components/blocks/blocks-editor";
 import { createClient } from "@/lib/supabase/client";
@@ -36,6 +41,27 @@ interface AssetItem {
   thumbnailUrl?: string;
 }
 
+const PRESET_FONTS = [
+  "Inter",
+  "Plus Jakarta Sans",
+  "DM Sans",
+  "Outfit",
+  "Space Grotesk",
+  "Manrope",
+  "Poppins",
+  "Montserrat",
+  "Lato",
+  "Open Sans",
+  "Playfair Display",
+  "Merriweather",
+  "Lora",
+  "Source Serif 4",
+  "Roboto Slab",
+  "IBM Plex Serif",
+  "Crimson Text",
+  "Libre Baskerville",
+];
+
 interface ClientDetailProps {
   params: Promise<{ slug: string }>;
 }
@@ -46,6 +72,9 @@ export default function ClientDetailPage({ params }: ClientDetailProps) {
   const [collections, setCollections] = useState<CollectionRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [blockColors, setBlockColors] = useState<string[]>([]);
+  const [fontUploading, setFontUploading] = useState<"title" | "body" | null>(null);
+  const titleFontInputRef = useRef<HTMLInputElement>(null);
+  const bodyFontInputRef = useRef<HTMLInputElement>(null);
   const colorDebounce = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const supabase = createClient();
 
@@ -159,6 +188,78 @@ export default function ClientDetailPage({ params }: ClientDetailProps) {
     }, 500);
   }
 
+  function updateClientFont(
+    fontField: "title_font" | "body_font",
+    urlField: "title_font_url" | "body_font_url",
+    fontName: string
+  ) {
+    setClient((prev) =>
+      prev ? { ...prev, [fontField]: fontName, [urlField]: null } : prev
+    );
+    supabase
+      .from("clients")
+      .update({ [fontField]: fontName, [urlField]: null })
+      .eq("id", client!.id)
+      .then();
+  }
+
+  async function handleFontUpload(
+    which: "title" | "body",
+    file: File
+  ) {
+    if (!client) return;
+    setFontUploading(which);
+
+    const timestamp = Date.now();
+    const sanitized = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
+    const storagePath = `${client.slug}/fonts/${timestamp}-${sanitized}`;
+
+    const { error } = await supabase.storage
+      .from("assets")
+      .upload(storagePath, file, { contentType: file.type, upsert: false });
+
+    if (error) {
+      console.error("Font upload error:", error);
+      setFontUploading(null);
+      return;
+    }
+
+    const fontName = file.name.replace(/\.[^.]+$/, "").replace(/[_-]/g, " ");
+    const fontField = which === "title" ? "title_font" : "body_font";
+    const urlField = which === "title" ? "title_font_url" : "body_font_url";
+
+    setClient((prev) =>
+      prev ? { ...prev, [fontField]: fontName, [urlField]: storagePath } : prev
+    );
+    await supabase
+      .from("clients")
+      .update({ [fontField]: fontName, [urlField]: storagePath })
+      .eq("id", client.id);
+
+    setFontUploading(null);
+    if (which === "title" && titleFontInputRef.current) titleFontInputRef.current.value = "";
+    if (which === "body" && bodyFontInputRef.current) bodyFontInputRef.current.value = "";
+  }
+
+  async function removeCustomFont(which: "title" | "body") {
+    if (!client) return;
+    const urlField = which === "title" ? "title_font_url" : "body_font_url";
+    const fontField = which === "title" ? "title_font" : "body_font";
+    const currentUrl = client[urlField];
+
+    if (currentUrl) {
+      await supabase.storage.from("assets").remove([currentUrl]);
+    }
+
+    setClient((prev) =>
+      prev ? { ...prev, [fontField]: "Inter", [urlField]: null } : prev
+    );
+    await supabase
+      .from("clients")
+      .update({ [fontField]: "Inter", [urlField]: null })
+      .eq("id", client.id);
+  }
+
   if (loading) {
     return (
       <>
@@ -222,9 +323,10 @@ export default function ClientDetailPage({ params }: ClientDetailProps) {
                 Guidelines
               </Button>
             </Link>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+            <Sheet>
+              <SheetTrigger asChild>
                 <Button variant="ghost" size="sm" className="gap-1.5 px-2">
+                  <Palette className="h-4 w-4 text-muted-foreground" />
                   <div
                     className="w-4 h-4 rounded-sm border border-border"
                     style={{ backgroundColor: client.primary_color || "#3B82F6" }}
@@ -233,93 +335,243 @@ export default function ClientDetailPage({ params }: ClientDetailProps) {
                     className="w-4 h-4 rounded-sm border border-border"
                     style={{ backgroundColor: client.secondary_color || "#1E293B" }}
                   />
-                  <ChevronDown className="h-3 w-3 text-muted-foreground" />
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-72 p-4">
-                <div className="space-y-4">
-                  <p className="text-sm font-medium">Guidelines Colors</p>
-                  {/* Primary color */}
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">
-                      Primary Color
-                    </Label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={client.primary_color || "#3B82F6"}
-                        onChange={(e) =>
-                          updateClientColor("primary_color", e.target.value)
-                        }
-                        className="w-8 h-8 cursor-pointer rounded border border-border shrink-0"
-                      />
-                      <Input
-                        value={client.primary_color || ""}
-                        onChange={(e) =>
-                          updateClientColor("primary_color", e.target.value)
-                        }
-                        placeholder="#3B82F6"
-                        className="font-mono text-xs h-8"
-                      />
-                    </div>
-                    {blockColors.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {blockColors.map((color) => (
-                          <button
-                            key={`p-${color}`}
-                            className="w-6 h-6 rounded border border-border hover:ring-2 hover:ring-primary/50 transition-all cursor-pointer shrink-0"
-                            style={{ backgroundColor: color }}
-                            title={color}
-                            onClick={() =>
-                              updateClientColor("primary_color", color)
-                            }
-                          />
-                        ))}
+              </SheetTrigger>
+              <SheetContent className="w-80 sm:w-96 overflow-y-auto">
+                <SheetHeader>
+                  <SheetTitle>Guidelines Style</SheetTitle>
+                </SheetHeader>
+                <div className="space-y-6 px-4 pb-6">
+                  {/* Colors */}
+                  <div className="space-y-4">
+                    <p className="text-sm font-medium">Colors</p>
+                    {/* Primary color */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">
+                        Primary Color
+                      </Label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={client.primary_color || "#3B82F6"}
+                          onChange={(e) =>
+                            updateClientColor("primary_color", e.target.value)
+                          }
+                          className="w-8 h-8 cursor-pointer rounded border border-border shrink-0"
+                        />
+                        <Input
+                          value={client.primary_color || ""}
+                          onChange={(e) =>
+                            updateClientColor("primary_color", e.target.value)
+                          }
+                          placeholder="#3B82F6"
+                          className="font-mono text-xs h-8"
+                        />
                       </div>
-                    )}
+                      {blockColors.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {blockColors.map((color) => (
+                            <button
+                              key={`p-${color}`}
+                              className="w-6 h-6 rounded border border-border hover:ring-2 hover:ring-primary/50 transition-all cursor-pointer shrink-0"
+                              style={{ backgroundColor: color }}
+                              title={color}
+                              onClick={() =>
+                                updateClientColor("primary_color", color)
+                              }
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {/* Secondary color */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">
+                        Secondary Color
+                      </Label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={client.secondary_color || "#1E293B"}
+                          onChange={(e) =>
+                            updateClientColor("secondary_color", e.target.value)
+                          }
+                          className="w-8 h-8 cursor-pointer rounded border border-border shrink-0"
+                        />
+                        <Input
+                          value={client.secondary_color || ""}
+                          onChange={(e) =>
+                            updateClientColor("secondary_color", e.target.value)
+                          }
+                          placeholder="#1E293B"
+                          className="font-mono text-xs h-8"
+                        />
+                      </div>
+                      {blockColors.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {blockColors.map((color) => (
+                            <button
+                              key={`s-${color}`}
+                              className="w-6 h-6 rounded border border-border hover:ring-2 hover:ring-primary/50 transition-all cursor-pointer shrink-0"
+                              style={{ backgroundColor: color }}
+                              title={color}
+                              onClick={() =>
+                                updateClientColor("secondary_color", color)
+                              }
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  {/* Secondary color */}
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">
-                      Secondary Color
-                    </Label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={client.secondary_color || "#1E293B"}
-                        onChange={(e) =>
-                          updateClientColor("secondary_color", e.target.value)
-                        }
-                        className="w-8 h-8 cursor-pointer rounded border border-border shrink-0"
-                      />
-                      <Input
-                        value={client.secondary_color || ""}
-                        onChange={(e) =>
-                          updateClientColor("secondary_color", e.target.value)
-                        }
-                        placeholder="#1E293B"
-                        className="font-mono text-xs h-8"
-                      />
-                    </div>
-                    {blockColors.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {blockColors.map((color) => (
-                          <button
-                            key={`s-${color}`}
-                            className="w-6 h-6 rounded border border-border hover:ring-2 hover:ring-primary/50 transition-all cursor-pointer shrink-0"
-                            style={{ backgroundColor: color }}
-                            title={color}
-                            onClick={() =>
-                              updateClientColor("secondary_color", color)
-                            }
-                          />
-                        ))}
+
+                  {/* Fonts */}
+                  <div className="space-y-4">
+                    <p className="text-sm font-medium">Fonts</p>
+                    {/* Google Fonts stylesheet for previews */}
+                    {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+                    <link
+                      rel="stylesheet"
+                      href={`https://fonts.googleapis.com/css2?${PRESET_FONTS.map((f) => `family=${f.replace(/ /g, "+")}:wght@300;400;500;600;700`).join("&")}&display=swap`}
+                    />
+                    {/* Title font */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">
+                        Title Font
+                      </Label>
+                      {client.title_font_url ? (
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-foreground truncate flex-1">
+                            Custom: {client.title_font}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 shrink-0"
+                            onClick={() => removeCustomFont("title")}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <select
+                          value={client.title_font || "Inter"}
+                          onChange={(e) =>
+                            updateClientFont("title_font", "title_font_url", e.target.value)
+                          }
+                          className="w-full h-9 px-3 py-1 rounded-md border border-input bg-transparent text-foreground text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none"
+                        >
+                          {PRESET_FONTS.map((font) => (
+                            <option key={font} value={font}>
+                              {font}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <div className="flex items-center gap-2">
+                        <input
+                          ref={titleFontInputRef}
+                          type="file"
+                          accept=".woff,.woff2,.ttf,.otf"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) handleFontUpload("title", file);
+                          }}
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-xs h-7"
+                          disabled={fontUploading === "title"}
+                          onClick={() => titleFontInputRef.current?.click()}
+                        >
+                          {fontUploading === "title" ? (
+                            <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                          ) : (
+                            <Upload className="h-3 w-3 mr-1" />
+                          )}
+                          Upload Custom Font
+                        </Button>
                       </div>
-                    )}
+                      <p
+                        className="text-lg truncate"
+                        style={{ fontFamily: `"${client.title_font || "Inter"}", sans-serif` }}
+                      >
+                        The quick brown fox
+                      </p>
+                    </div>
+                    {/* Body font */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">
+                        Body Font
+                      </Label>
+                      {client.body_font_url ? (
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-foreground truncate flex-1">
+                            Custom: {client.body_font}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 shrink-0"
+                            onClick={() => removeCustomFont("body")}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <select
+                          value={client.body_font || "Inter"}
+                          onChange={(e) =>
+                            updateClientFont("body_font", "body_font_url", e.target.value)
+                          }
+                          className="w-full h-9 px-3 py-1 rounded-md border border-input bg-transparent text-foreground text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none"
+                        >
+                          {PRESET_FONTS.map((font) => (
+                            <option key={font} value={font}>
+                              {font}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <div className="flex items-center gap-2">
+                        <input
+                          ref={bodyFontInputRef}
+                          type="file"
+                          accept=".woff,.woff2,.ttf,.otf"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) handleFontUpload("body", file);
+                          }}
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-xs h-7"
+                          disabled={fontUploading === "body"}
+                          onClick={() => bodyFontInputRef.current?.click()}
+                        >
+                          {fontUploading === "body" ? (
+                            <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                          ) : (
+                            <Upload className="h-3 w-3 mr-1" />
+                          )}
+                          Upload Custom Font
+                        </Button>
+                      </div>
+                      <p
+                        className="text-sm truncate"
+                        style={{ fontFamily: `"${client.body_font || "Inter"}", sans-serif` }}
+                      >
+                        The quick brown fox jumps over the lazy dog
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </DropdownMenuContent>
-            </DropdownMenu>
+              </SheetContent>
+            </Sheet>
           </div>
         </div>
 
