@@ -149,7 +149,21 @@ export function UploadZone({ clientId, collectionId, onUploadComplete }: UploadZ
               key={uploadFile.id}
               className="flex items-center gap-3 p-3 bg-muted rounded-lg"
             >
-              <FileIcon className="h-8 w-8 text-muted-foreground flex-shrink-0" />
+              {uploadFile.file.type.startsWith("image/") ? (
+                <img
+                  src={URL.createObjectURL(uploadFile.file)}
+                  alt={uploadFile.file.name}
+                  className="h-10 w-10 rounded object-cover flex-shrink-0"
+                />
+              ) : uploadFile.file.type.startsWith("video/") ? (
+                <video
+                  src={URL.createObjectURL(uploadFile.file)}
+                  className="h-10 w-10 rounded object-cover flex-shrink-0"
+                  muted
+                />
+              ) : (
+                <FileIcon className="h-8 w-8 text-muted-foreground flex-shrink-0" />
+              )}
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-foreground truncate">
                   {uploadFile.file.name}

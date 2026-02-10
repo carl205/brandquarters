@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { Download, MoreVertical, Eye, Trash2, FileIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { cn, formatFileSize } from "@/lib/utils";
+import { formatFileSize } from "@/lib/utils";
 import { getAssetType } from "@/types";
 
 interface AssetCardProps {
@@ -30,11 +29,10 @@ export function AssetCard({ asset, onView, onDownload, onDelete }: AssetCardProp
     <Card className="group overflow-hidden hover:shadow-md transition-shadow">
       <div className="aspect-square relative bg-muted">
         {isImage && asset.thumbnailUrl ? (
-          <Image
+          <img
             src={asset.thumbnailUrl}
             alt={asset.name}
-            fill
-            className="object-cover"
+            className="absolute inset-0 w-full h-full object-cover"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center">

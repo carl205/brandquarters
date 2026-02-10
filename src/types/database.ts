@@ -42,6 +42,7 @@ export interface Database {
           slug: string;
           logo: string | null;
           primary_color: string | null;
+          secondary_color: string | null;
           created_at: string;
           updated_at: string;
           created_by_id: string;
@@ -52,6 +53,7 @@ export interface Database {
           slug: string;
           logo?: string | null;
           primary_color?: string | null;
+          secondary_color?: string | null;
           created_by_id: string;
         };
         Update: {
@@ -59,6 +61,7 @@ export interface Database {
           slug?: string;
           logo?: string | null;
           primary_color?: string | null;
+          secondary_color?: string | null;
           updated_at?: string;
         };
         Relationships: [

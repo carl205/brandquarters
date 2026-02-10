@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
 
     if (!name) {
       return NextResponse.json(
-        { error: "Client name is required" },
+        { error: "Brand name is required" },
         { status: 400 }
       );
     }
@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
     if (error) {
       if (error.code === "23505") {
         return NextResponse.json(
-          { error: "A client with this slug already exists" },
+          { error: "A brand with this slug already exists" },
           { status: 409 }
         );
       }

@@ -30,51 +30,54 @@ export function BlockMediaUpload({
   const inputRef = useRef<HTMLInputElement>(null);
   const supabase = createClient();
 
-  async function handleFile(file: File) {
+  async function handleFiles(files: FileList) {
     setUploading(true);
     setError(null);
 
-    const timestamp = Date.now();
-    const sanitized = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
-    const storagePath = `${clientSlug}/blocks/${timestamp}-${sanitized}`;
+    let offset = 0;
+    for (const file of Array.from(files)) {
+      const timestamp = Date.now();
+      const sanitized = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
+      const storagePath = `${clientSlug}/blocks/${timestamp}-${sanitized}`;
 
-    const { error: uploadError } = await supabase.storage
-      .from("assets")
-      .upload(storagePath, file, { contentType: file.type, upsert: false });
+      const { error: uploadError } = await supabase.storage
+        .from("assets")
+        .upload(storagePath, file, { contentType: file.type, upsert: false });
 
-    if (uploadError) {
-      console.error("Storage upload error:", uploadError);
-      setError(`Upload failed: ${uploadError.message}`);
-      setUploading(false);
-      return;
+      if (uploadError) {
+        console.error("Storage upload error:", uploadError);
+        setError(`Upload failed: ${uploadError.message}`);
+        continue;
+      }
+
+      const { data, error: dbError } = await supabase
+        .from("block_items")
+        .insert({
+          block_id: blockId,
+          item_type: "media",
+          side: "left",
+          position: currentItemCount + offset,
+          filename: file.name,
+          mime_type: file.type,
+          size: file.size,
+          storage_path: storagePath,
+        })
+        .select()
+        .returns<BlockItemRow[]>()
+        .single();
+
+      if (dbError || !data) {
+        console.error("DB insert error:", dbError);
+        await supabase.storage.from("assets").remove([storagePath]);
+        setError(`Failed to save: ${dbError?.message || "unknown"}`);
+        continue;
+      }
+
+      const previewUrl = URL.createObjectURL(file);
+      onUploaded(data, previewUrl);
+      offset++;
     }
 
-    const { data, error: dbError } = await supabase
-      .from("block_items")
-      .insert({
-        block_id: blockId,
-        item_type: "media",
-        side: "left",
-        position: currentItemCount,
-        filename: file.name,
-        mime_type: file.type,
-        size: file.size,
-        storage_path: storagePath,
-      })
-      .select()
-      .returns<BlockItemRow[]>()
-      .single();
-
-    if (dbError || !data) {
-      console.error("DB insert error:", dbError);
-      await supabase.storage.from("assets").remove([storagePath]);
-      setError(`Failed to save: ${dbError?.message || "unknown"}`);
-      setUploading(false);
-      return;
-    }
-
-    const previewUrl = URL.createObjectURL(file);
-    onUploaded(data, previewUrl);
     setUploading(false);
     if (inputRef.current) inputRef.current.value = "";
   }
@@ -85,10 +88,11 @@ export function BlockMediaUpload({
         ref={inputRef}
         type="file"
         accept={accept}
+        multiple
         className="hidden"
         onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) handleFile(file);
+          const files = e.target.files;
+          if (files && files.length > 0) handleFiles(files);
         }}
       />
       <Button

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Plus, LayoutGrid, Hexagon, ChevronDown } from "lucide-react";
+import { Plus, LayoutGrid, Hexagon, Palette, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -19,6 +19,7 @@ type BlockItemRow = Database["public"]["Tables"]["block_items"]["Row"];
 const BLOCK_TYPES = [
   { value: "standard", label: "Standard", icon: LayoutGrid },
   { value: "logo", label: "Logo", icon: Hexagon },
+  { value: "treatment", label: "Logo Treatment", icon: Palette },
 ] as const;
 
 interface BlocksEditorProps {
@@ -32,6 +33,7 @@ export function BlocksEditor({ clientId, clientSlug }: BlocksEditorProps) {
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const supabase = createClient();
 
@@ -68,6 +70,32 @@ export function BlocksEditor({ clientId, clientSlug }: BlocksEditorProps) {
     }
     load();
   }, [clientId]);
+
+  // Find the first logo block's first media item for treatment previews
+  useEffect(() => {
+    const logoBlock = blocks.find((b) => b.block_type === "logo");
+    if (!logoBlock) { setLogoUrl(null); return; }
+
+    const logoItem = items.find(
+      (i) =>
+        i.block_id === logoBlock.id &&
+        i.item_type === "media" &&
+        i.storage_path
+    );
+    if (!logoItem) { setLogoUrl(null); return; }
+
+    if (previewUrls[logoItem.id]) {
+      setLogoUrl(previewUrls[logoItem.id]);
+      return;
+    }
+
+    supabase.storage
+      .from("assets")
+      .download(logoItem.storage_path!)
+      .then(({ data }) => {
+        if (data) setLogoUrl(URL.createObjectURL(data));
+      });
+  }, [blocks, items, previewUrls]);
 
   async function addBlock(blockType: string) {
     if (!userId) return;
@@ -176,6 +204,19 @@ export function BlocksEditor({ clientId, clientSlug }: BlocksEditorProps) {
     setItems((prev) => prev.filter((i) => i.id !== item.id));
   }
 
+  function handleItemUpdated(item: BlockItemRow) {
+    setItems((prev) => prev.map((i) => (i.id === item.id ? item : i)));
+  }
+
+  function handleItemsReordered(reorderedItems: BlockItemRow[]) {
+    setItems((prev) => {
+      const otherItems = prev.filter(
+        (i) => !reorderedItems.some((r) => r.id === i.id)
+      );
+      return [...otherItems, ...reorderedItems];
+    });
+  }
+
   if (loading) {
     return (
       <p className="text-sm text-muted-foreground">Loading blocks...</p>
@@ -191,6 +232,7 @@ export function BlocksEditor({ clientId, clientSlug }: BlocksEditorProps) {
           items={items.filter((i) => i.block_id === block.id)}
           previewUrls={previewUrls}
           clientSlug={clientSlug}
+          logoUrl={logoUrl}
           isFirst={index === 0}
           isLast={index === blocks.length - 1}
           onMoveUp={() => moveBlock(index, "up")}
@@ -200,6 +242,8 @@ export function BlocksEditor({ clientId, clientSlug }: BlocksEditorProps) {
           onItemDeleted={handleItemDeleted}
           onTitleChange={(title) => handleTitleChange(block.id, title)}
           onBgColorChange={(color) => handleBgColorChange(block.id, color)}
+          onItemsReordered={handleItemsReordered}
+          onItemUpdated={handleItemUpdated}
         />
       ))}
 

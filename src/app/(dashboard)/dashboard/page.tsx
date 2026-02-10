@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { Header } from "@/components/layout/header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { FolderOpen, Users, Upload, HardDrive } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatFileSize } from "@/lib/utils";
@@ -35,7 +37,7 @@ export default async function DashboardPage() {
 
   const stats = [
     { name: "Total Assets", value: String(assetCount || 0), icon: FolderOpen },
-    { name: "Active Clients", value: String(clientCount || 0), icon: Users },
+    { name: "Brand Guidelines", value: String(clientCount || 0), icon: Users },
     { name: "Uploads", value: String(recentAssets?.length || 0), icon: Upload },
     { name: "Storage", value: "—", icon: HardDrive },
   ];
@@ -101,7 +103,7 @@ export default async function DashboardPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Clients</CardTitle>
+              <CardTitle>Brand Guidelines</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
@@ -114,18 +116,23 @@ export default async function DashboardPage() {
                       >
                         {client.name[0]}
                       </div>
-                      <div className="flex-1">
-                        <p className="font-medium text-foreground">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-foreground truncate">
                           {client.name}
                         </p>
                         <p className="text-sm text-muted-foreground">
                           {client.assets?.[0]?.count || 0} assets
                         </p>
                       </div>
+                      <Link href={`/dashboard/clients/${client.slug}`}>
+                        <Button variant="secondary" size="sm">
+                          Manage
+                        </Button>
+                      </Link>
                     </div>
                   ))
                 ) : (
-                  <p className="text-sm text-muted-foreground">No clients yet</p>
+                  <p className="text-sm text-muted-foreground">No brand guidelines yet</p>
                 )}
               </div>
             </CardContent>

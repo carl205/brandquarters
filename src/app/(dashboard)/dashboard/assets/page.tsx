@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { Header } from "@/components/layout/header";
 import { AssetCard } from "@/components/assets/asset-card";
 import { Button } from "@/components/ui/button";
-import { Grid, List, Filter, SortAsc } from "lucide-react";
+import { Grid, List, Filter, SortAsc, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import type { Database } from "@/types/database";
@@ -72,6 +73,12 @@ export default function AssetsPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <Link href="/dashboard/upload">
+              <Button size="sm">
+                <Upload className="h-4 w-4 mr-2" />
+                Upload
+              </Button>
+            </Link>
             <Button variant="ghost" size="sm">
               <Filter className="h-4 w-4 mr-2" />
               Filter

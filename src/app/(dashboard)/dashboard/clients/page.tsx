@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, FolderOpen, ExternalLink } from "lucide-react";
+import { Plus, ExternalLink } from "lucide-react";
 
 interface ClientItem {
   id: string;
@@ -59,30 +59,30 @@ export default function ClientsPage() {
 
   return (
     <>
-      <Header title="Clients" />
+      <Header title="Brand Guidelines" />
       <div className="p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold text-foreground">
-              All Clients
+              Brand Guidelines
             </h2>
             <p className="text-sm text-muted-foreground">
-              Manage your client workspaces and brand portals
+              Create and manage brand guidelines
             </p>
           </div>
           <Button onClick={() => setShowNewClientModal(true)}>
             <Plus className="h-4 w-4 mr-2" />
-            New Client
+            New Brand Guideline
           </Button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {clients.map((client) => (
             <Card key={client.id} className="hover:shadow-md transition-shadow">
-              <CardContent className="p-6">
-                <div className="flex items-start gap-4">
+              <CardContent className="p-4">
+                <div className="flex items-center gap-4">
                   <div
-                    className="w-14 h-14 rounded-xl flex items-center justify-center text-white text-xl font-bold flex-shrink-0"
+                    className="w-10 h-10 rounded-lg flex items-center justify-center text-white text-lg font-bold flex-shrink-0"
                     style={{ backgroundColor: client.primaryColor || "#3B82F6" }}
                   >
                     {client.name[0]}
@@ -91,39 +91,29 @@ export default function ClientsPage() {
                     <h3 className="font-semibold text-foreground truncate">
                       {client.name}
                     </h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      <FolderOpen className="h-4 w-4 inline mr-1" />
+                    <p className="text-xs text-muted-foreground">
                       {client.assetCount} assets
                     </p>
                   </div>
-                </div>
-
-                <div className="mt-4 pt-4 border-t border-border flex gap-2">
-                  <Link
-                    href={`/dashboard/clients/${client.slug}`}
-                    className="flex-1"
-                  >
-                    <Button variant="secondary" className="w-full" size="sm">
-                      Manage
-                    </Button>
-                  </Link>
-                  <Link
-                    href={`/portal/${client.slug}`}
-                    target="_blank"
-                    className="flex-1"
-                  >
-                    <Button variant="ghost" className="w-full" size="sm">
-                      <ExternalLink className="h-4 w-4 mr-1" />
-                      Portal
-                    </Button>
-                  </Link>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Link href={`/dashboard/clients/${client.slug}`}>
+                      <Button variant="secondary" size="sm">
+                        Manage
+                      </Button>
+                    </Link>
+                    <Link href={`/portal/${client.slug}`} target="_blank">
+                      <Button variant="ghost" size="sm" className="px-2">
+                        <ExternalLink className="h-4 w-4" />
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
               </CardContent>
             </Card>
           ))}
           {clients.length === 0 && (
             <p className="text-sm text-muted-foreground col-span-full">
-              No clients yet. Create one to get started.
+              No brands yet. Create one to get started.
             </p>
           )}
         </div>
@@ -132,10 +122,10 @@ export default function ClientsPage() {
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
             <Card className="w-full max-w-md mx-4">
               <CardContent className="p-6">
-                <h2 className="text-lg font-semibold mb-4">Create New Client</h2>
+                <h2 className="text-lg font-semibold mb-4">Create New Brand Guideline</h2>
                 <form onSubmit={handleCreateClient} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="client-name">Client Name</Label>
+                    <Label htmlFor="client-name">Brand Name</Label>
                     <Input
                       id="client-name"
                       placeholder="Acme Corp"
@@ -154,7 +144,7 @@ export default function ClientsPage() {
                       Cancel
                     </Button>
                     <Button type="submit" className="flex-1" disabled={creating}>
-                      {creating ? "Creating..." : "Create Client"}
+                      {creating ? "Creating..." : "Create"}
                     </Button>
                   </div>
                 </form>

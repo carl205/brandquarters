@@ -9,15 +9,13 @@ import {
   Users,
   FolderOpen,
   Settings,
-  Upload,
   LogOut,
 } from "lucide-react";
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Clients", href: "/dashboard/clients", icon: Users },
+  { name: "Brand Guidelines", href: "/dashboard/clients", icon: Users },
   { name: "Assets", href: "/dashboard/assets", icon: FolderOpen },
-  { name: "Upload", href: "/dashboard/upload", icon: Upload },
   { name: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
 
